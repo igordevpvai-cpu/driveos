@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DriveOS">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>DriveOS — Controle mensal</title>
 <style>
 :root{--f:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",system-ui,sans-serif;--bg:#f5f5f7;--card:#ffffffd9;--solid:#fff;--fg:#1d1d1f;--mute:#6e6e73;--line:#0000001a;--fill:#78788020;--blue:#0071e3;--trk:#78788029;--sh:0 1px 2px #0000000a,0 12px 40px #0000000f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -123,6 +123,13 @@ body::before{display:none}
 .po svg{opacity:0;color:var(--blue);flex:none}.po.on svg{opacity:1}
 .cust{display:none;grid-template-columns:1fr 1fr;gap:10px;padding:6px 12px 10px}.cust.on{display:grid}
 .pop hr{border:0;border-top:1px solid var(--gb);margin:8px 0 12px}.pop .btn{width:100%}
+.cm{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}
+.cm video{flex:1;min-height:0;width:100%;object-fit:cover}
+.cmh{position:absolute;top:calc(18px + env(safe-area-inset-top,0px));left:16px;right:16px;margin:0;text-align:center;color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 6px #0009}
+.cmb{display:flex;justify-content:space-between;align-items:center;padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px));background:#000}
+.cmb .btn{background:#ffffff26;color:#fff;border:0;min-width:96px}
+.shot{width:70px;height:70px;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #000;cursor:pointer;transition:transform .3s var(--ease)}.shot:active{transform:scale(.9)}
+.set3{margin-top:14px}
 .set2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .fkw{position:relative}.fkw .in{padding-right:58px}.cam{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:11px;border:0;background:var(--gl);border:1px solid var(--gb);box-shadow:inset 0 1px 0 var(--hl);color:var(--blue);cursor:pointer;display:grid;place-items:center;transition:transform .35s var(--ease),opacity .2s}.cam:active{transform:scale(.92)}.cam:disabled{opacity:.5}
 .phs{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 14px;border-radius:16px;background:#7878801a;font-size:13px;line-height:1.35}.phs img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none}
@@ -180,6 +187,7 @@ body::before{display:none}
     <button class="btn sec" id="nm" type="button">Apagar histórico</button>
    </div>
    <p class="info">O KM conta do dia seguinte ao dia do ciclo até ele (ex.: dia 17 → de 18 a 17). O saldo do cartão segue o mês do calendário.</p>
+  <div class="set3"><label for="su">URL do leitor de foto (opcional)</label><input class="in" id="su" type="url" inputmode="url" placeholder="https://driveos-leitor.seu-nome.workers.dev"></div>
   <div class="set2"><button class="btn sec" id="bk" type="button">Salvar backup</button><button class="btn sec" id="rs" type="button">Restaurar backup</button><input type="file" id="rf" accept="application/json,.json" hidden></div>
   </details>
   <p class="info" id="info"></p>
@@ -197,11 +205,16 @@ body::before{display:none}
  </section>
  <p class="foot">Dados salvos neste navegador. O ciclo de KM e o mês do cartão são calculados pela data de cada lançamento.</p>
 </div>
+<div class="cm" id="cm" hidden>
+ <video id="cv2" playsinline muted autoplay></video>
+ <p class="cmh">Enquadre o hodômetro total (KM) do painel</p>
+ <div class="cmb"><button class="btn sec" id="cmx" type="button">Cancelar</button><button class="shot" id="cms" type="button" aria-label="Tirar foto"></button><button class="btn sec" id="cmg" type="button">Galeria</button></div>
+</div>
 <div class="toast" id="toast"><span id="tm"></span><button id="tu">Desfazer</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* CONFIGURAÇÃO (opcional): cole aqui a URL do seu Worker para ler o KM por foto. Deixe vazio para esconder o botão da câmera. */
-const API_URL='https://driveos-leitor.igor-dev-pvai.workers.dev/';
+let API_URL='';try{API_URL=localStorage.getItem('driveos_api')||API_URL}catch(e){}
 const $=id=>document.getElementById(id);
 const nf=v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:0});
 const mf=v=>Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -440,8 +453,18 @@ function shrink(file,max=1400){return new Promise((ok,no)=>{const u=URL.createOb
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok({blob:b,url:u}):no(new Error('blob')),'image/jpeg',.88)};
  im.onerror=()=>no(new Error('img'));im.src=u})}
 const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
-$('cam').onclick=()=>$('ph').click();
-$('ph').onchange=async()=>{const f=$('ph').files[0];$('ph').value='';if(!f||!API_URL)return;
+let stream=null;
+async function openCam(){if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return $('ph').click();
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});$('cv2').srcObject=stream;$('cm').hidden=false}
+ catch(e){$('ph').click()}}
+function closeCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cv2').srcObject=null;$('cm').hidden=true}
+$('cam').onclick=openCam;$('cmx').onclick=closeCam;$('cmg').onclick=()=>{closeCam();$('ph').click()};
+$('cms').onclick=()=>{const v=$('cv2');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);closeCam();c.toBlob(b=>{if(b)readPhoto(b)},'image/jpeg',.88)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeCam()});
+$('su').value=API_URL;
+$('su').addEventListener('change',()=>{API_URL=$('su').value.trim();try{localStorage.setItem('driveos_api',API_URL)}catch(e){}$('cam').hidden=!API_URL;toast(API_URL?'Leitor de foto configurado':'Leitor de foto desativado')});
+$('ph').onchange=()=>{const f=$('ph').files[0];$('ph').value='';if(f)readPhoto(f)};
+async function readPhoto(f){if(!f||!API_URL)return;
  const box=$('phs'),msg=$('pht'),sp=$('phsp');box.hidden=false;sp.hidden=false;$('phi').hidden=true;msg.textContent='Lendo o painel…';$('cam').disabled=true;$('err').textContent='';
  try{const{blob,url}=await shrink(f);$('phi').src=url;$('phi').hidden=false;
   const res=await fetch(API_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({image:await b64(blob)})});
