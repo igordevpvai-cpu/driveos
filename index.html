@@ -252,7 +252,7 @@ function build(id,inv){
   if(M){const t=P(i/20,R+35);h+=`<text id="${id}T${i/5}" x="${t[0].toFixed(1)}" y="${(t[1]+4).toFixed(1)}" text-anchor="middle"></text>`}}
  h+=`<g class="nd" id="${id}N"><path d="M${CX-90} ${CY}L${CX+6} ${CY-4.5}A4.5 4.5 0 0 1 ${CX+6} ${CY+4.5}Z"/></g><circle class="hub" cx="${CX}" cy="${CY}" r="11"/><circle id="${id}H" class="hub2" cx="${CX}" cy="${CY}" r="4.5"/>`;
  $(id).innerHTML=h}
-build('gk',false);build('gf',false);
+build('gk',false);build('gf',true);
 function setG(id,pos,color,max,fmt){
  $(id+'A').style.strokeDashoffset=100-pos*100;$(id+'A').style.stroke=color;
  $(id+'H').style.fill=color;$(id+'N').style.transform=`rotate(${pos*180}deg)`;
@@ -309,7 +309,7 @@ function render(pv){
  const driven=K.driven,u=Math.min(1,driven/kl),bal=Math.max(0,Math.min(fl,fuelBal(pv))),r=bal/fl,uf=1-r;
  $('month').textContent=dm(PR.from)+' – '+dm(PR.to);
  $('kLim').textContent=`Limite de ${nf(kl)} km · ${dm(ad(c.s,1))} a ${dm(c.e)}`;$('fLim').textContent='Orçamento de '+mf(fl)+' · mês';
- setG('gk',u,col(u),kl,kfmt);setG('gf',uf,col(uf),fl,v=>nf(fl-v));
+ setG('gk',u,col(u),kl,kfmt);setG('gf',r,col(uf),fl,nf);
  tween($('kBig'),driven,nf);tween($('fBig'),bal,mf);
  $('kBadge').textContent=lv(u,KT);$('kBadge').style.setProperty('--c',col(u));
  $('fBadge').textContent=lv(uf,FT);$('fBadge').style.setProperty('--c',col(uf));
@@ -436,7 +436,7 @@ function buildPDF(){
  d.setFont('helvetica','bold');d.setTextColor(29,29,31);d.text('Período: '+rl(PR.from,PR.to),W-15,24,{align:'right'});
  d.setDrawColor(228,231,237);d.setLineWidth(.3);d.line(15,28,W-15,28);
  pdfCard(d,15,'Quilometragem','Limite de '+nf(kl)+' km',u,rgb(u),kl,kfmt,nf(K.driven)+' km','rodados no período',[['Disponível',nf(left)+' km'],['Uso do limite',Math.round(u*100)+'%'],['Por dia',nf(left/c.rem)+' km']]);
- pdfCard(d,110,'Cartão de abastecimento','Orçamento de '+mf2(fl)+' · '+mes,uf,rgb(uf),fl,v=>nf(fl-v),mf2(bal),'saldo no tanque',[['Utilizado',mf2(fl-bal)],['Já gasto',Math.round(uf*100)+'%'],['Por dia',mf2(bal/mi.rem)]]);
+ pdfCard(d,110,'Cartão de abastecimento','Orçamento de '+mf2(fl)+' · '+mes,r,rgb(uf),fl,nf,mf2(bal),'saldo no tanque',[['Utilizado',mf2(fl-bal)],['Já gasto',Math.round(uf*100)+'%'],['Por dia',mf2(bal/mi.rem)]]);
  /* gráfico */
  d.setFont('helvetica','bold');d.setFontSize(11);d.setTextColor(29,29,31);d.text('Evolução da quilometragem',15,126);
  const n=c.n,dix=s=>Math.max(0,Math.round((D(s)-D(c.s))/864e5));
