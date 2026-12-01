@@ -130,6 +130,13 @@ body::before{display:none}
 .cmb .btn{background:#ffffff26;color:#fff;border:0;min-width:96px}
 .shot{width:70px;height:70px;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #000;cursor:pointer;transition:transform .3s var(--ease)}.shot:active{transform:scale(.9)}
 .set3{margin-top:14px}
+.seg{display:flex;background:var(--fill);border-radius:11px;padding:3px;gap:2px;margin:0 0 8px}
+.seg button{flex:1;border:0;background:none;color:var(--mute);font:600 12px var(--f);padding:7px 4px;border-radius:9px;cursor:pointer;transition:.25s var(--ease);white-space:nowrap}
+.seg button.on{background:var(--solid);color:var(--fg);box-shadow:0 1px 3px #0003}
+.dys{display:flex;gap:6px;flex-wrap:wrap}
+.dy{height:38px;min-width:46px;border-radius:12px;border:0;background:var(--fill);color:var(--mute);font:600 13px var(--f);cursor:pointer;transition:.2s}
+.dy.on{background:var(--blue);color:#fff}
+@media(max-width:760px){.form>div{grid-column:1/-1}}
 .set2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .fkw{position:relative}.fkw .in{padding-right:58px}.cam{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:11px;border:0;background:var(--gl);border:1px solid var(--gb);box-shadow:inset 0 1px 0 var(--hl);color:var(--blue);cursor:pointer;display:grid;place-items:center;transition:transform .35s var(--ease),opacity .2s}.cam:active{transform:scale(.92)}.cam:disabled{opacity:.5}
 .phs{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 14px;border-radius:16px;background:#7878801a;font-size:13px;line-height:1.35}.phs img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none}
@@ -173,7 +180,7 @@ body::before{display:none}
   <form class="form" id="f" autocomplete="off">
    <div class="s2"><label for="fd">Data do lançamento</label><input class="in" id="fd" type="date" required></div>
    <div><label for="fk">KM atual <em>(opcional)</em></label><div class="fkw"><input class="in" id="fk" type="number" inputmode="numeric" min="0" step="1" placeholder="85420"><button class="cam" id="cam" type="button" hidden aria-label="Ler o KM por foto do painel" title="Ler o KM por foto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><input type="file" id="ph" accept="image/*" hidden></div></div>
-   <div><label for="fb">Saldo do cartão (R$) <em>(opcional)</em></label><input class="in" id="fb" type="number" inputmode="decimal" min="0" step="any" placeholder="1275,50"></div>
+   <div><label for="fb" id="fbl">Saldo atual do cartão (R$) <em>(opcional)</em></label><div class="seg" id="fm"><button type="button" data-m="s">Saldo</button><button type="button" data-m="a">Abasteci</button></div><input class="in" id="fb" type="number" inputmode="decimal" min="0" step="any" placeholder="1275,50"></div>
    <div class="s2 bt"><button class="btn pri" id="sv" type="submit">Salvar</button><button class="btn sec" id="cx" type="button" hidden>Cancelar</button></div>
   </form>
   <div class="phs" id="phs" hidden><img id="phi" alt="Foto do painel" hidden><i class="spin" id="phsp" hidden></i><span id="pht"></span></div>
@@ -187,6 +194,7 @@ body::before{display:none}
     <button class="btn sec" id="nm" type="button">Apagar histórico</button>
    </div>
    <p class="info">O KM conta do dia seguinte ao dia do ciclo até ele (ex.: dia 17 → de 18 a 17). O saldo do cartão segue o mês do calendário.</p>
+  <div class="set3"><label>Dias da semana em que você roda</label><div class="dys" id="dys"></div></div>
   <div class="set3"><label for="su">URL do leitor de foto (opcional)</label><input class="in" id="su" type="url" inputmode="url" placeholder="https://driveos-leitor.seu-nome.workers.dev"></div>
   <div class="set2"><button class="btn sec" id="bk" type="button">Salvar backup</button><button class="btn sec" id="rs" type="button">Restaurar backup</button><input type="file" id="rf" accept="application/json,.json" hidden></div>
   </details>
@@ -194,7 +202,7 @@ body::before{display:none}
  </section>
 
  <section class="card mt">
-  <div class="hd"><div><h2>Evolução do mês</h2><p class="sub">Lançamentos reais e projeção até o último dia.</p></div><span class="badge" id="fc"></span></div>
+  <div class="hd"><div><h2>Evolução do mês</h2><p class="sub">Previsão calculada só com os dias da semana em que você roda.</p></div><span class="badge" id="fc"></span></div>
   <div class="cw"><canvas id="cv" aria-label="Gráfico de quilometragem"></canvas></div>
   <div class="lg"><span><i></i>Rodados</span><span><i class="o"></i>Previsão</span><span><i class="r"></i>Limite</span></div>
  </section>
@@ -225,10 +233,10 @@ const fresh=(k=4000,f=1500,c=17)=>({cycleDay:c,kmLimit:k,fuelLimit:f,entries:[]}
 function load(){try{const j=localStorage.getItem('driveos_v2');if(j)return JSON.parse(j);
  const o=JSON.parse(localStorage.getItem('driveos_v1')||'null');
  if(o)return{month:o.month||iso(new Date()).slice(0,7),kmLimit:o.kmLimit||4000,fuelLimit:o.fuelLimit||1500,entries:(o.entries||[]).map((e,i)=>({id:'m'+i,date:iso(new Date(e.at)),km:e.km,balance:e.balance}))}}catch(e){}return fresh()}
-let S=load();S.cycleDay=S.cycleDay||17;
+let S=load();S.cycleDay=S.cycleDay||17;if(!Array.isArray(S.days)||!S.days.length)S.days=[1,2,3,4,5];
 const save=()=>{try{localStorage.setItem('driveos_v2',JSON.stringify(S))}catch(e){}};
 function mInfo(){const t=iso(new Date()),r=D(PR.to>t?t:PR.to),Y=r.getFullYear(),M=r.getMonth()+1,dim=new Date(Y,M,0).getDate(),n=new Date(),same=n.getFullYear()===Y&&n.getMonth()+1===M;
- return{Y,M,dim,rem:same?dim-n.getDate()+1:1,min:Y+'-'+String(M).padStart(2,'0')+'-01',ref:iso(r)}}
+ return{Y,M,dim,rem:same?Math.max(1,wdays(ad(t,-1),iso(new Date(Y,M,0)))):1,min:Y+'-'+String(M).padStart(2,'0')+'-01',ref:iso(r)}}
 
 /* ---------- Medidores ---------- */
 const CX=160,CY=140,R=108;
@@ -244,7 +252,7 @@ function build(id,inv){
   if(M){const t=P(i/20,R+35);h+=`<text id="${id}T${i/5}" x="${t[0].toFixed(1)}" y="${(t[1]+4).toFixed(1)}" text-anchor="middle"></text>`}}
  h+=`<g class="nd" id="${id}N"><path d="M${CX-90} ${CY}L${CX+6} ${CY-4.5}A4.5 4.5 0 0 1 ${CX+6} ${CY+4.5}Z"/></g><circle class="hub" cx="${CX}" cy="${CY}" r="11"/><circle id="${id}H" class="hub2" cx="${CX}" cy="${CY}" r="4.5"/>`;
  $(id).innerHTML=h}
-build('gk',false);build('gf',true);
+build('gk',false);build('gf',false);
 function setG(id,pos,color,max,fmt){
  $(id+'A').style.strokeDashoffset=100-pos*100;$(id+'A').style.stroke=color;
  $(id+'H').style.fill=color;$(id+'N').style.transform=`rotate(${pos*180}deg)`;
@@ -259,6 +267,12 @@ const D=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const ad=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
 const dm=s=>s.slice(8)+'/'+s.slice(5,7);
 let editId=null;
+/* dias da semana em que você roda (0=dom ... 6=sáb). Padrão: segunda a sexta */
+const DAYS=()=>S.days&&S.days.length?S.days:[1,2,3,4,5];
+function wdays(a,b){let d=D(a),n=0;while(iso(d)<b){d.setDate(d.getDate()+1);if(DAYS().includes(d.getDay()))n++}return n}
+function projKm(K){const c=K.c,arr=K.base?[K.base].concat(K.inC.filter(e=>e!==K.base)):[];if(arr.length<2)return null;
+ const last=arr[arr.length-1],sd=arr[0].date<c.s?c.s:arr[0].date,k=last.km-K.base.km,el=wdays(sd,last.date),rm=wdays(last.date,c.e);
+ return el>0?k+k/el*rm:k}
 const cd=(yy,mm)=>iso(new Date(yy,mm,Math.min(S.cycleDay,new Date(yy,mm+1,0).getDate())));
 function cycOf(t){const r=D(t),y=r.getFullYear(),m=r.getMonth(),c=cd(y,m);return t<=c?{s:cd(y,m-1),e:c}:{s:c,e:cd(y,m+1)}}
 function periodFor(k){const t=iso(new Date()),cur=cycOf(t);
@@ -270,25 +284,32 @@ let PR={k:'cycle',...periodFor('cycle')};
 const setP=(k,f,t)=>{PR=k==='custom'?{k,from:f,to:t}:{k,...periodFor(k)}};
 /* Ciclo de KM: do dia do ciclo (ponto de partida) até o mesmo dia do mês seguinte; a contagem começa no dia seguinte */
 function cycle(){const t=iso(new Date()),s=ad(PR.from,-1),e=PR.to;
- return{s,e,n:Math.max(1,Math.round((D(e)-D(s))/864e5)),rem:Math.max(1,Math.round((D(e)-D(t))/864e5))}}
+ return{s,e,n:Math.max(1,Math.round((D(e)-D(s))/864e5)),rem:Math.max(1,wdays(ad(t,-1),e))}}
 function kmState(pv){
  const c=cycle();let l=(pv?S.entries.filter(e=>e.id!==pv.id):S.entries).filter(e=>e.km!=null);
  if(pv&&pv.km!=null)l=l.concat([pv]);l=sortE(l);
  const inC=l.filter(e=>e.date>c.s&&e.date<=c.e),base=l.filter(e=>e.date<=c.s).pop()||inC[0];
  return{c,inC,base,driven:base&&inC.length?Math.max(0,inC[inC.length-1].km-base.km):0}}
-function fuelBal(pv){const mi=mInfo(),ym=mi.min.slice(0,7);
- let l=(pv?S.entries.filter(e=>e.id!==pv.id):S.entries).filter(e=>e.balance!=null);
- if(pv&&pv.balance!=null)l=l.concat([pv]);
- l=sortE(l).filter(e=>e.date.slice(0,7)===ym&&e.date<=mi.ref);return l.length?l[l.length-1].balance:S.fuelLimit}
-function pvFrom(){const k=$('fk').value,b=$('fb').value;if(k===''&&b==='')return null;
- return{id:editId||'pv',date:$('fd').value||iso(new Date()),km:k===''?null:+k,balance:b===''?null:+b}}
+/* o saldo é reconstruído mês a mês: saldo informado substitui, abastecimento subtrai */
+function fuelSeries(pv){let l=pv?S.entries.filter(e=>e.id!==pv.id).concat([pv]):S.entries.slice();l=sortE(l);
+ const out=[];let ym='',bal=S.fuelLimit;
+ l.forEach(e=>{const m=e.date.slice(0,7);if(m!==ym){ym=m;bal=S.fuelLimit}
+  if(e.balance!=null)bal=e.balance;else if(e.abast!=null)bal-=e.abast;
+  if(e.balance!=null||e.abast!=null)out.push({e,after:bal})});
+ return out}
+function fuelBal(pv){const mi=mInfo(),ym=mi.min.slice(0,7),l=fuelSeries(pv).filter(o=>o.e.date.slice(0,7)===ym&&o.e.date<=mi.ref);return l.length?l[l.length-1].after:S.fuelLimit}
+let FM='s';try{FM=localStorage.getItem('driveos_fm')||'s'}catch(e){}if(!['s','a'].includes(FM))FM='s';
+function fuelFields(){const b=$('fb').value;if(b==='')return{balance:null,abast:null};const v=+b;
+ return FM==='a'?{balance:null,abast:v}:FM==='t'?{balance:S.fuelLimit-v,abast:null}:{balance:v,abast:null}}
+function pvFrom(){const k=$('fk').value;if(k===''&&$('fb').value==='')return null;
+ return{id:editId||'pv',date:$('fd').value||iso(new Date()),km:k===''?null:+k,...fuelFields()}}
 
 function render(pv){
  const K=kmState(pv),kl=S.kmLimit,fl=S.fuelLimit,m=mInfo(),c=K.c;
  const driven=K.driven,u=Math.min(1,driven/kl),bal=Math.max(0,Math.min(fl,fuelBal(pv))),r=bal/fl,uf=1-r;
  $('month').textContent=dm(PR.from)+' – '+dm(PR.to);
  $('kLim').textContent=`Limite de ${nf(kl)} km · ${dm(ad(c.s,1))} a ${dm(c.e)}`;$('fLim').textContent='Orçamento de '+mf(fl)+' · mês';
- setG('gk',u,col(u),kl,kfmt);setG('gf',r,col(uf),fl,nf);
+ setG('gk',u,col(u),kl,kfmt);setG('gf',uf,col(uf),fl,v=>nf(fl-v));
  tween($('kBig'),driven,nf);tween($('fBig'),bal,mf);
  $('kBadge').textContent=lv(u,KT);$('kBadge').style.setProperty('--c',col(u));
  $('fBadge').textContent=lv(uf,FT);$('fBadge').style.setProperty('--c',col(uf));
@@ -297,14 +318,14 @@ function render(pv){
  $('fUsed').textContent=mf(fl-bal);$('fPct').textContent=Math.round(uf*100)+'%';
  $('fDl').textContent='Por dia · '+m.rem+'d';$('fDay').textContent=mf(bal/m.rem);
  if(pv)return;
- $('sk').value=kl;$('sf').value=fl;$('sc').value=S.cycleDay;
+ $('sk').value=kl;$('sf').value=fl;$('sc').value=S.cycleDay;drawDays();
  const L=S.entries;
  $('info').textContent=K.base?`KM inicial do ciclo: ${nf(K.base.km)} km (${fd(K.base.date)})`:'Faça um lançamento de KM para definir o ponto de partida do ciclo.';
  $('cnt').textContent=L.length+(L.length===1?' registro':' registros');
- let pk=null,pb=null;
- const rows=L.map(e=>{const o={e,dk:e.km!=null&&pk!=null?e.km-pk:null,db:e.balance!=null&&pb!=null?e.balance-pb:null};if(e.km!=null)pk=e.km;if(e.balance!=null)pb=e.balance;return o}).reverse();
+ const fs=new Map(fuelSeries().map(o=>[o.e.id,o.after]));let pk=null,pb=null,pm='';
+ const rows=L.map(e=>{const af=fs.get(e.id),mo=e.date.slice(0,7),o={e,af,dk:e.km!=null&&pk!=null?e.km-pk:null,db:af!=null&&pb!=null&&pm===mo?af-pb:null};if(e.km!=null)pk=e.km;if(af!=null){pb=af;pm=mo}return o}).reverse();
  $('hl').innerHTML=rows.length?rows.map((o,i)=>{const e=o.e;
-  return`<div class="entry" style="animation-delay:${Math.min(i,8)*.04}s"><div><b>${fd(e.date)}</b><span>${e.km!=null?nf(e.km)+' km'+(o.dk!=null?' · +'+nf(o.dk)+' km':' · KM inicial'):'Só saldo'}</span></div><div class="r"><b>${e.balance!=null?mf(e.balance):'—'}</b><span>${e.balance==null?'Só KM':o.db?(o.db<0?'−':'+')+mf(Math.abs(o.db)):'saldo'}</span></div><button class="ed" data-id="${e.id}" aria-label="Editar lançamento">Editar</button><button class="x" data-id="${e.id}" aria-label="Remover lançamento">×</button></div>`}).join(''):'<p class="empty">Seus lançamentos aparecerão aqui.</p>';
+  return`<div class="entry" style="animation-delay:${Math.min(i,8)*.04}s"><div><b>${fd(e.date)}</b><span>${e.km!=null?nf(e.km)+' km'+(o.dk!=null?' · +'+nf(o.dk)+' km':' · KM inicial'):'Só cartão'}</span></div><div class="r"><b>${o.af!=null?mf(o.af):'—'}</b><span>${o.af==null?'Só KM':e.abast!=null?'abastecimento −'+mf(e.abast):o.db?(o.db<0?'−':'+')+mf(Math.abs(o.db)):'saldo'}</span></div><button class="ed" data-id="${e.id}" aria-label="Editar lançamento">Editar</button><button class="x" data-id="${e.id}" aria-label="Remover lançamento">×</button></div>`}).join(''):'<p class="empty">Seus lançamentos aparecerão aqui.</p>';
  chart()}
 
 /* ---------- Gráfico (ciclo de KM) ---------- */
@@ -316,7 +337,7 @@ function chart(){
  const dix=s=>Math.max(0,Math.round((D(s)-D(cy.s))/864e5));
  const arr=K.base?[K.base].concat(K.inC.filter(e=>e!==K.base)):[];
  const pts=arr.map(e=>({d:dix(e.date),k:e.km-K.base.km})),first=pts[0],last=pts[pts.length-1];
- let proj=null;if(pts.length>1)proj=last.k+last.k/Math.max(1,last.d-first.d)*(n-last.d);
+ const proj=projKm(K);
  const top=Math.max(S.kmLimit,proj||0)*1.08,st=top>2000?500:top>800?200:top>300?100:50,maxY=Math.ceil(top/st)*st;
  const x=d=>Lm+d/n*pw,y=v=>T+ph-v/maxY*ph;
  c.font='11px '+getComputedStyle(document.body).fontFamily;c.fillStyle=mute;c.textAlign='right';c.textBaseline='middle';
@@ -344,11 +365,12 @@ $('cx').onclick=()=>{endEdit();render()};
 $('f').addEventListener('submit',e=>{e.preventDefault();
  const date=$('fd').value,kr=$('fk').value,br=$('fb').value,km=kr===''?null:parseFloat(kr),bal=br===''?null:parseFloat(br),er=t=>{$('err').textContent=t};
  if(!date||date>iso(new Date()))return er('Escolha uma data válida, até hoje.');
- if(km==null&&bal==null)return er('Informe o KM, o saldo do cartão ou os dois.');
+ if(km==null&&bal==null)return er('Informe o KM, o valor do cartão ou os dois.');
  if(km!=null&&(!Number.isFinite(km)||km<0))return er('KM inválido.');
- if(bal!=null&&(!Number.isFinite(bal)||bal<0))return er('Saldo inválido.');
- if(bal!=null&&bal>S.fuelLimit)return er('O saldo não pode superar o orçamento de '+mf(S.fuelLimit)+'.');
- const o={id:editId||Date.now().toString(36)+Math.random().toString(36).slice(2,5),date,km,balance:bal};
+ if(bal!=null&&(!Number.isFinite(bal)||bal<0))return er('Valor do cartão inválido.');
+ if(bal!=null&&FM!=='a'&&bal>S.fuelLimit)return er((FM==='t'?'O total gasto':'O saldo')+' não pode superar o orçamento de '+mf(S.fuelLimit)+'.');
+ const o={id:editId||Date.now().toString(36)+Math.random().toString(36).slice(2,5),date,km,...(bal==null?{balance:null,abast:null}:fuelFields())};
+ if(o.abast!=null){const z=fuelSeries(o).find(q=>q.e.id===o.id);if(z&&z.after<0)return er('Esse abastecimento passa do saldo disponível ('+mf(z.after+o.abast)+').')}
  const list=sortE(S.entries.filter(x=>x.id!==editId).concat([o])),kl=list.filter(x=>x.km!=null);
  if(!kl.every((x,i)=>!i||x.km>=kl[i-1].km))return er('O KM não pode ser menor que o de um lançamento anterior. Confira as datas.');
  const was=editId;S.entries=list;save();
@@ -356,7 +378,7 @@ $('f').addEventListener('submit',e=>{e.preventDefault();
  render();toast(was?'Lançamento atualizado':'Lançamento salvo')});
 $('hl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.id;
  if(b.classList.contains('ed')){const x=S.entries.find(v=>v.id===id);if(!x)return;
-  editId=id;$('fd').value=x.date;$('fk').value=x.km??'';$('fb').value=x.balance??'';
+  editId=id;$('fd').value=x.date;$('fk').value=x.km??'';FM=x.abast!=null?'a':'s';setFM();$('fb').value=(x.abast!=null?x.abast:x.balance)??'';
   $('ft').textContent='Editar lançamento';$('sv').textContent='Salvar alterações';$('cx').hidden=false;$('err').textContent='';
   render(pvFrom());$('f').scrollIntoView({behavior:'smooth',block:'center'});return}
  const prev=S.entries;S.entries=prev.filter(x=>x.id!==id);save();if(editId===id)endEdit();render();
@@ -414,13 +436,13 @@ function buildPDF(){
  d.setFont('helvetica','bold');d.setTextColor(29,29,31);d.text('Período: '+rl(PR.from,PR.to),W-15,24,{align:'right'});
  d.setDrawColor(228,231,237);d.setLineWidth(.3);d.line(15,28,W-15,28);
  pdfCard(d,15,'Quilometragem','Limite de '+nf(kl)+' km',u,rgb(u),kl,kfmt,nf(K.driven)+' km','rodados no período',[['Disponível',nf(left)+' km'],['Uso do limite',Math.round(u*100)+'%'],['Por dia',nf(left/c.rem)+' km']]);
- pdfCard(d,110,'Cartão de abastecimento','Orçamento de '+mf2(fl)+' · '+mes,r,rgb(uf),fl,nf,mf2(bal),'saldo no tanque',[['Utilizado',mf2(fl-bal)],['Já gasto',Math.round(uf*100)+'%'],['Por dia',mf2(bal/mi.rem)]]);
+ pdfCard(d,110,'Cartão de abastecimento','Orçamento de '+mf2(fl)+' · '+mes,uf,rgb(uf),fl,v=>nf(fl-v),mf2(bal),'saldo no tanque',[['Utilizado',mf2(fl-bal)],['Já gasto',Math.round(uf*100)+'%'],['Por dia',mf2(bal/mi.rem)]]);
  /* gráfico */
  d.setFont('helvetica','bold');d.setFontSize(11);d.setTextColor(29,29,31);d.text('Evolução da quilometragem',15,126);
  const n=c.n,dix=s=>Math.max(0,Math.round((D(s)-D(c.s))/864e5));
  const arr=K.base?[K.base].concat(K.inC.filter(e=>e!==K.base)):[];
  const pts=arr.map(e=>({d:dix(e.date),k:e.km-K.base.km})),f0=pts[0],l0=pts[pts.length-1];
- let proj=null;if(pts.length>1)proj=l0.k+l0.k/Math.max(1,l0.d-f0.d)*(n-l0.d);
+ const proj=projKm(K);
  const top=Math.max(kl,proj||0)*1.08,st=top>2000?500:top>800?200:top>300?100:50,maxY=Math.ceil(top/st)*st;
  const X0=28,X1=195,Y0=132,H=58,x=q=>X0+q/n*(X1-X0),y=v=>Y0+H-v/maxY*H;
  d.setFont('helvetica','normal');d.setFontSize(7);d.setLineWidth(.2);
@@ -437,10 +459,10 @@ function buildPDF(){
  /* tabela */
  const rows=S.entries.filter(e=>e.date>=PR.from&&e.date<=PR.to);
  d.setFont('helvetica','bold');d.setFontSize(11);d.setTextColor(29,29,31);d.text('Lançamentos do período ('+rows.length+')',15,206);
- d.setFontSize(8);d.setTextColor(110,110,115);d.text('Data',17,213);d.text('KM',62,213);d.text('Saldo do cartão',110,213);d.setDrawColor(228,231,237);d.line(15,215,W-15,215);
+ d.setFontSize(8);d.setTextColor(110,110,115);d.text('Data',17,213);d.text('KM',62,213);d.text('Cartão (saldo ou abastecimento)',110,213);d.setDrawColor(228,231,237);d.line(15,215,W-15,215);
  d.setFont('helvetica','normal');d.setTextColor(29,29,31);
  if(!rows.length)d.text('Nenhum lançamento neste período.',17,221);
- rows.slice(-12).forEach((e,i)=>{const yy=221+i*5.4;d.text(fd(e.date),17,yy);d.text(e.km!=null?nf(e.km)+' km':'-',62,yy);d.text(e.balance!=null?mf2(e.balance):'-',110,yy)});
+ rows.slice(-12).forEach((e,i)=>{const yy=221+i*5.4;d.text(fd(e.date),17,yy);d.text(e.km!=null?nf(e.km)+' km':'-',62,yy);d.text(e.abast!=null?'Abastecimento -'+mf2(e.abast):e.balance!=null?mf2(e.balance):'-',110,yy)});
  if(rows.length>12){d.setFontSize(7);d.setTextColor(110,110,115);d.text('Mostrando os 12 últimos de '+rows.length+' lançamentos.',17,221+12*5.4+1)}
  d.setFontSize(7);d.setTextColor(150,150,155);d.text('DriveOS · KM contado de '+fd(ad(c.s,1))+' a '+fd(c.e)+' · saldo do cartão referente a '+mes+'.',15,291);
  return d}
@@ -481,11 +503,17 @@ $('bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObject
 $('rs').onclick=()=>$('rf').click();
 $('rf').onchange=async()=>{const f=$('rf').files[0];$('rf').value='';if(!f)return;
  try{const o=JSON.parse(await f.text());if(!Array.isArray(o.entries)||!(o.kmLimit>0)||!(o.fuelLimit>0))throw 0;
-  const prev=S;S={cycleDay:o.cycleDay||17,kmLimit:o.kmLimit,fuelLimit:o.fuelLimit,entries:sortE(o.entries.filter(e=>e&&e.date).map((e,i)=>({id:e.id||'r'+i,date:e.date,km:e.km??null,balance:e.balance??null})))};
+  const prev=S;S={cycleDay:o.cycleDay||17,days:Array.isArray(o.days)&&o.days.length?o.days:[1,2,3,4,5],kmLimit:o.kmLimit,fuelLimit:o.fuelLimit,entries:sortE(o.entries.filter(e=>e&&e.date).map((e,i)=>({id:e.id||'r'+i,date:e.date,km:e.km??null,balance:e.balance??null,abast:e.abast??null})))};
   save();endEdit();render();toast('Backup restaurado',()=>{S=prev;save();render()})}
  catch(e){toast('Arquivo de backup inválido')}};
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-setDate();render();
+const FL={s:['Saldo atual do cartão (R$)','1275,50'],a:['Valor do abastecimento (R$)','180,00'],t:['Total gasto no mês (R$)','224,50']};
+function setFM(){document.querySelectorAll('#fm button').forEach(b=>b.classList.toggle('on',b.dataset.m===FM));$('fbl').innerHTML=FL[FM][0]+' <em>(opcional)</em>';$('fb').placeholder=FL[FM][1];try{localStorage.setItem('driveos_fm',FM)}catch(e){}}
+$('fm').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;FM=b.dataset.m;setFM();render(pvFrom())});
+const DN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+function drawDays(){$('dys').innerHTML=DN.map((n,i)=>'<button type="button" class="dy'+(DAYS().includes(i)?' on':'')+'" data-d="'+i+'">'+n+'</button>').join('')}
+$('dys').addEventListener('click',e=>{const b=e.target.closest('.dy');if(!b)return;const i=+b.dataset.d;let d=DAYS().slice();d=d.includes(i)?d.filter(x=>x!==i):d.concat([i]);if(!d.length)return toast('Escolha ao menos um dia');S.days=d.sort();save();render()});
+setFM();setDate();render();
 </script>
 </body>
 </html>
